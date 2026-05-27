@@ -55,3 +55,9 @@ xvp.exe -f links.txt -p
 # Скачать только видео по ссылкам из файла:
 xvp.exe -f links.txt -v
 ```
+
+## Star History
+
+Нравится утилита? Ставь ⭐ ;D
+
+[![Star History Chart](https://api.star-history.com/chart?repos=norealist/xvp-downloader&type=date&legend=top-left)](https://www.star-history.com/?repos=norealist%2Fxvp-downloader&type=date&legend=top-left)
