@@ -98,6 +98,63 @@ func getMediaExtension(mediaURL string) string {
 	return "bin"
 }
 
+// getImageURLWithQuality rewrites a Twitter image URL to target the specified quality level
+func getImageURLWithQuality(mediaURL string, quality string) string {
+	u, err := url.Parse(mediaURL)
+	if err != nil {
+		return mediaURL
+	}
+
+	// Only modify twimg media URLs
+	if u.Host != "pbs.twimg.com" || !strings.Contains(u.Path, "/media/") {
+		return mediaURL
+	}
+
+	// Normalize quality value
+	qVal := "orig" // default
+	switch strings.ToLower(quality) {
+	case "low", "small":
+		qVal = "small"
+	case "medium":
+		qVal = "medium"
+	case "high", "large":
+		qVal = "large"
+	case "thumb":
+		qVal = "thumb"
+	case "orig", "original", "":
+		qVal = "orig"
+	default:
+		qVal = quality
+	}
+
+	q := u.Query()
+	if q.Get("format") != "" {
+		q.Set("name", qVal)
+		u.RawQuery = q.Encode()
+		return u.String()
+	}
+
+	// For legacy URLs or direct filenames (e.g. /media/file.jpg)
+	pathParts := strings.Split(u.Path, "/")
+	if len(pathParts) > 0 {
+		filename := pathParts[len(pathParts)-1]
+		dotIdx := strings.LastIndex(filename, ".")
+		if dotIdx != -1 {
+			baseName := filename[:dotIdx]
+			ext := filename[dotIdx+1:]
+			pathParts[len(pathParts)-1] = baseName
+			u.Path = strings.Join(pathParts, "/")
+
+			q.Set("format", ext)
+			q.Set("name", qVal)
+			u.RawQuery = q.Encode()
+			return u.String()
+		}
+	}
+
+	return mediaURL
+}
+
 // ProgressWriter tracks bytes written and draws a progress bar
 type ProgressWriter struct {
 	Total      int64
@@ -225,7 +282,7 @@ func parseLinksFromFile(path string) ([]string, error) {
 }
 
 // processTweet fetches and downloads matching media from a single tweet
-func processTweet(tweetInput string, filter MediaFilter) error {
+func processTweet(tweetInput string, filter MediaFilter, quality string) error {
 	username, tweetID, err := parseTweetInfo(tweetInput)
 	if err != nil {
 		return err
@@ -279,11 +336,16 @@ func processTweet(tweetInput string, filter MediaFilter) error {
 			continue
 		}
 
-		ext := getMediaExtension(media.URL)
-		filename := fmt.Sprintf("xvp_%s_%d.%s", tweet.TweetID, i+1, ext)
-		fmt.Printf("↳ [%s] %s\n", media.Type, media.URL)
+		downloadURL := media.URL
+		if media.Type == "image" {
+			downloadURL = getImageURLWithQuality(media.URL, quality)
+		}
 
-		err := downloadFile(media.URL, filename)
+		ext := getMediaExtension(downloadURL)
+		filename := fmt.Sprintf("xvp_%s_%d.%s", tweet.TweetID, i+1, ext)
+		fmt.Printf("↳ [%s] %s\n", media.Type, downloadURL)
+
+		err := downloadFile(downloadURL, filename)
 		if err != nil {
 			fmt.Printf("  ERROR downloading %s: %v\n", filename, err)
 		} else {
