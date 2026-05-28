@@ -98,6 +98,46 @@ func getMediaExtension(mediaURL string) string {
 	return "bin"
 }
 
+// getOriginalImageURL rewrites a Twitter image URL to target the highest quality ('orig') version
+func getOriginalImageURL(mediaURL string) string {
+	u, err := url.Parse(mediaURL)
+	if err != nil {
+		return mediaURL
+	}
+
+	// Only modify twimg media URLs
+	if u.Host != "pbs.twimg.com" || !strings.Contains(u.Path, "/media/") {
+		return mediaURL
+	}
+
+	q := u.Query()
+	if q.Get("format") != "" {
+		q.Set("name", "orig")
+		u.RawQuery = q.Encode()
+		return u.String()
+	}
+
+	// For legacy URLs or direct filenames (e.g. /media/file.jpg)
+	pathParts := strings.Split(u.Path, "/")
+	if len(pathParts) > 0 {
+		filename := pathParts[len(pathParts)-1]
+		dotIdx := strings.LastIndex(filename, ".")
+		if dotIdx != -1 {
+			baseName := filename[:dotIdx]
+			ext := filename[dotIdx+1:]
+			pathParts[len(pathParts)-1] = baseName
+			u.Path = strings.Join(pathParts, "/")
+
+			q.Set("format", ext)
+			q.Set("name", "orig")
+			u.RawQuery = q.Encode()
+			return u.String()
+		}
+	}
+
+	return mediaURL
+}
+
 // ProgressWriter tracks bytes written and draws a progress bar
 type ProgressWriter struct {
 	Total      int64
@@ -279,11 +319,16 @@ func processTweet(tweetInput string, filter MediaFilter) error {
 			continue
 		}
 
-		ext := getMediaExtension(media.URL)
-		filename := fmt.Sprintf("xvp_%s_%d.%s", tweet.TweetID, i+1, ext)
-		fmt.Printf("↳ [%s] %s\n", media.Type, media.URL)
+		downloadURL := media.URL
+		if media.Type == "image" {
+			downloadURL = getOriginalImageURL(media.URL)
+		}
 
-		err := downloadFile(media.URL, filename)
+		ext := getMediaExtension(downloadURL)
+		filename := fmt.Sprintf("xvp_%s_%d.%s", tweet.TweetID, i+1, ext)
+		fmt.Printf("↳ [%s] %s\n", media.Type, downloadURL)
+
+		err := downloadFile(downloadURL, filename)
 		if err != nil {
 			fmt.Printf("  ERROR downloading %s: %v\n", filename, err)
 		} else {
