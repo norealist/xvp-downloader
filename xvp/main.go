@@ -11,6 +11,7 @@ func main() {
 	var videoMode bool
 	var fileInput string
 	var urls []string
+	quality := "orig"
 
 	// Manual argument parsing to support flexible flags:
 	// e.g. -p URL, --picture URL, -f list.txt, -f list.txt -p
@@ -40,6 +41,15 @@ func main() {
 				i++
 			} else {
 				fmt.Fprintln(os.Stderr, "Error: --file/-f requires a file path argument.")
+				printUsage()
+				os.Exit(1)
+			}
+		case "-q", "--quality":
+			if i+1 < len(os.Args) {
+				quality = os.Args[i+1]
+				i++
+			} else {
+				fmt.Fprintln(os.Stderr, "Error: --quality/-q requires a quality level (low, medium, high, orig).")
 				printUsage()
 				os.Exit(1)
 			}
@@ -91,7 +101,7 @@ func main() {
 		fmt.Printf("Found %d link(s) to process.\n", len(fileUrls))
 		for idx, link := range fileUrls {
 			fmt.Printf("\n[%d/%d] Processing %s\n", idx+1, len(fileUrls), link)
-			if err := processTweet(link, filter); err != nil {
+			if err := processTweet(link, filter, quality); err != nil {
 				fmt.Fprintf(os.Stderr, "  Error: %v\n", err)
 			}
 		}
@@ -104,7 +114,7 @@ func main() {
 		if len(urls) > 1 {
 			fmt.Printf("\n[%d/%d] Processing %s\n", idx+1, len(urls), urlVal)
 		}
-		if err := processTweet(urlVal, filter); err != nil {
+		if err := processTweet(urlVal, filter, quality); err != nil {
 			fmt.Fprintf(os.Stderr, "Error: %v\n", err)
 			if len(urls) == 1 {
 				os.Exit(1)
@@ -122,14 +132,15 @@ Usage:
   xvp.exe -f <path_to_txt> [options]
 
 Options:
-  -p, --picture      Download pictures/images (can take URL directly, e.g. -p URL)
-  -v, --video        Download videos/GIFs (can take URL directly, e.g. -v URL)
-  -f, --file <path>  Read links/IDs from a text file (comma-separated or one per line)
-  -h, --help         Show this help message
+  -p, --picture         Download pictures/images (can take URL directly, e.g. -p URL)
+  -v, --video           Download videos/GIFs (can take URL directly, e.g. -v URL)
+  -f, --file <path>     Read links/IDs from a text file (comma-separated or one per line)
+  -q, --quality <val>   Specify image quality: low, medium, high, orig (default: orig)
+  -h, --help            Show this help message
 
 Examples:
   xvp.exe -p https://x.com/username/status/123456789
   xvp.exe -v https://x.com/username/status/123456789
   xvp.exe https://x.com/username/status/123456789 (downloads all media)
-  xvp.exe -f links.txt -p (downloads only images from links in links.txt)`)
+  xvp.exe -f links.txt -q medium -p (downloads only medium quality images from list)`)
 }

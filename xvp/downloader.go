@@ -98,8 +98,8 @@ func getMediaExtension(mediaURL string) string {
 	return "bin"
 }
 
-// getOriginalImageURL rewrites a Twitter image URL to target the highest quality ('orig') version
-func getOriginalImageURL(mediaURL string) string {
+// getImageURLWithQuality rewrites a Twitter image URL to target the specified quality level
+func getImageURLWithQuality(mediaURL string, quality string) string {
 	u, err := url.Parse(mediaURL)
 	if err != nil {
 		return mediaURL
@@ -110,9 +110,26 @@ func getOriginalImageURL(mediaURL string) string {
 		return mediaURL
 	}
 
+	// Normalize quality value
+	qVal := "orig" // default
+	switch strings.ToLower(quality) {
+	case "low", "small":
+		qVal = "small"
+	case "medium":
+		qVal = "medium"
+	case "high", "large":
+		qVal = "large"
+	case "thumb":
+		qVal = "thumb"
+	case "orig", "original", "":
+		qVal = "orig"
+	default:
+		qVal = quality
+	}
+
 	q := u.Query()
 	if q.Get("format") != "" {
-		q.Set("name", "orig")
+		q.Set("name", qVal)
 		u.RawQuery = q.Encode()
 		return u.String()
 	}
@@ -129,7 +146,7 @@ func getOriginalImageURL(mediaURL string) string {
 			u.Path = strings.Join(pathParts, "/")
 
 			q.Set("format", ext)
-			q.Set("name", "orig")
+			q.Set("name", qVal)
 			u.RawQuery = q.Encode()
 			return u.String()
 		}
@@ -265,7 +282,7 @@ func parseLinksFromFile(path string) ([]string, error) {
 }
 
 // processTweet fetches and downloads matching media from a single tweet
-func processTweet(tweetInput string, filter MediaFilter) error {
+func processTweet(tweetInput string, filter MediaFilter, quality string) error {
 	username, tweetID, err := parseTweetInfo(tweetInput)
 	if err != nil {
 		return err
@@ -321,7 +338,7 @@ func processTweet(tweetInput string, filter MediaFilter) error {
 
 		downloadURL := media.URL
 		if media.Type == "image" {
-			downloadURL = getOriginalImageURL(media.URL)
+			downloadURL = getImageURLWithQuality(media.URL, quality)
 		}
 
 		ext := getMediaExtension(downloadURL)
